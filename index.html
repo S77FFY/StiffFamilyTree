@@ -1,0 +1,963 @@
+<!DOCTYPE html>
+<html lang="en" data-side="stiff">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="app-repo" content="stiff-family-tree">
+<meta name="app-version" content="1.0.4">
+<title>Stiff &amp; Foley Family Tree</title>
+<style>
+  :root{
+    --bg:#13110f; --bg2:#1b1815; --line:#332d26;
+    --ink:#ece4d7; --dim:#9b9083; --faint:#6b6259;
+    --amber:#e0a33a; --accent:#c9a961;
+    --wire:#443c33;
+    --serif:ui-serif,Georgia,'Iowan Old Style','Times New Roman',serif;
+    --sans:ui-sans-serif,-apple-system,'Segoe UI',Roboto,sans-serif;
+  }
+  html[data-side="foley"]{ --accent:#9fc3d6; }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0;height:100%;overflow:hidden}
+  body{background:var(--bg);color:var(--ink);font-family:var(--sans);font-size:15px;
+       display:flex;flex-direction:column;width:100%;max-width:100%;overflow-x:hidden}
+
+  /* ---- top bar ---- */
+  header{padding:10px 12px;border-bottom:1px solid var(--line);
+         background:linear-gradient(180deg,#1d1a16,#151310);position:relative;flex:0 0 auto}
+  .r1{display:flex;align-items:center;gap:10px;min-width:0}
+  h1{font-family:var(--serif);font-size:17px;margin:0;font-weight:600;white-space:nowrap;
+     overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+  h1 em{font-style:normal;color:var(--accent)}
+  .ver{flex:0 0 auto;font-size:9.5px;letter-spacing:.08em;color:var(--faint);font-variant-numeric:tabular-nums}
+  .sides{flex:0 0 auto;display:flex;margin-left:auto;border:1px solid var(--line);border-radius:7px;overflow:hidden}
+  .sides button{background:none;border:0;border-right:1px solid var(--line);color:var(--dim);
+    font-family:var(--sans);font-size:12px;padding:7px 11px;cursor:pointer}
+  .sides button:last-child{border-right:0}
+  .sides button.on{background:rgba(201,169,97,.12);color:var(--accent)}
+  .r2{display:flex;gap:7px;margin-top:9px;align-items:center}
+  #q{flex:1 1 auto;min-width:80px;background:var(--bg2);border:1px solid var(--line);
+     color:var(--ink);border-radius:7px;padding:7px 10px;font-size:14px;font-family:inherit}
+  #q::placeholder{color:var(--faint)}
+  #q:focus{outline:none;border-color:var(--accent)}
+  button.b{background:var(--bg2);border:1px solid var(--line);color:var(--dim);border-radius:7px;
+    padding:7px 9px;font-size:12px;font-family:inherit;cursor:pointer;white-space:nowrap}
+  button.b.on{border-color:var(--accent);color:var(--accent);background:rgba(201,169,97,.1)}
+
+  /* ---- canvas ---- */
+  #wrap{flex:1 1 auto;position:relative;overflow:hidden;touch-action:none;cursor:grab}
+  #wrap.drag{cursor:grabbing}
+  svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+  .w{fill:none;stroke:var(--wire);stroke-width:1.4}
+  .w.wl{stroke:var(--accent);stroke-width:2}
+  .bx rect{fill:var(--bg2);stroke:var(--line);stroke-width:1.2;transition:fill .15s}
+  .bx.line rect{fill:rgba(201,169,97,.13);stroke:var(--accent)}
+  html[data-side="foley"] .bx.line rect{fill:rgba(159,195,214,.13)}
+  .bx{cursor:pointer}
+  .bx .nm{font-family:var(--serif);font-size:12.5px;fill:var(--ink)}
+  .bx .dt{font-size:10.5px;fill:var(--faint);font-variant-numeric:tabular-nums}
+  .bx .sx{font-size:10px;fill:var(--faint);opacity:.55}
+  .bx.line .nm{fill:var(--accent)}
+  .bx.dim{opacity:.32}
+  .bx.hit rect{fill:rgba(224,163,58,.22);stroke:var(--amber)}
+  .glabel{font-size:10px;fill:var(--dim);font-style:italic}
+  .blabel{font-family:var(--serif);font-size:15px;fill:var(--dim);letter-spacing:.04em}
+  .hdl{cursor:pointer}
+  .hdl circle{fill:var(--bg2);stroke:var(--wire)}
+  .hdl text{font-size:10px;fill:var(--dim);text-anchor:middle;font-family:var(--sans)}
+  .qmk{font-size:11px;fill:var(--amber)}
+
+  /* ---- zoom controls ---- */
+  .zoom{position:absolute;right:10px;bottom:calc(14px + env(safe-area-inset-bottom));
+        display:flex;flex-direction:column;gap:6px;z-index:5}
+  .zoom button{width:40px;height:40px;border-radius:9px;background:rgba(27,24,21,.95);
+    border:1px solid var(--line);color:var(--dim);font-size:17px;font-family:inherit;cursor:pointer}
+  .zoom button.sm{font-size:10.5px;letter-spacing:.04em}
+  .legend{position:absolute;left:10px;bottom:calc(14px + env(safe-area-inset-bottom));
+    background:rgba(19,17,15,.86);border:1px solid var(--line);border-radius:8px;
+    padding:7px 10px;font-size:10.5px;color:var(--faint);line-height:1.6;z-index:5;pointer-events:none}
+  .legend b{color:var(--accent);font-weight:500}
+
+  /* ---- detail sheet ---- */
+  #ov{position:fixed;inset:0;background:rgba(0,0,0,.6);opacity:0;pointer-events:none;
+      transition:opacity .2s;z-index:40}
+  #ov.on{opacity:1;pointer-events:auto}
+  #sheet{position:fixed;left:0;right:0;bottom:0;z-index:50;background:var(--bg2);
+    border-top:1px solid var(--accent);border-radius:16px 16px 0 0;
+    padding:18px 18px calc(24px + env(safe-area-inset-bottom));
+    transform:translateY(102%);transition:transform .24s cubic-bezier(.2,.8,.3,1);
+    max-height:80vh;overflow:auto}
+  #sheet.on{transform:none}
+  #sheet h2{font-family:var(--serif);font-size:21px;margin:0 0 2px;font-weight:600;padding-right:28px}
+  #sheet .gen{color:var(--faint);font-size:11px;letter-spacing:.09em;margin-bottom:12px}
+  .aka{color:var(--dim);font-size:12.5px;font-style:italic;margin:-8px 0 12px}
+  .fld{display:flex;gap:10px;padding:7px 0;border-top:1px solid var(--line);font-size:14px}
+  .fld .k{flex:0 0 76px;color:var(--faint);font-size:12px;padding-top:2px}
+  .fld .v{flex:1}
+  .pl{color:var(--dim);font-size:13px}
+  .sm{color:var(--dim);font-size:12.5px}
+  #sheet .lnk{background:none;border:0;padding:0;font:inherit;color:var(--accent);
+    border-bottom:1px dotted var(--accent);cursor:pointer}
+  ol.life{list-style:none;margin:2px 0 0;padding:0}
+  ol.life li{padding:0 0 9px 0;font-size:13.5px}
+  ol.life li:last-child{padding-bottom:0}
+  ol.life .ly{display:block;color:var(--accent);font-size:11px;letter-spacing:.06em;
+    font-variant-numeric:tabular-nums;opacity:.85;margin-bottom:1px}
+  .note{margin-top:12px;padding:10px 12px;border-radius:8px;font-size:13px;
+    background:rgba(224,163,58,.08);border:1px solid rgba(224,163,58,.3);color:#e9c98a}
+  .note b{color:var(--amber)}
+  #sheet .jump{margin-top:12px;width:100%;text-align:left;background:rgba(201,169,97,.08);
+    border:1px solid var(--accent);color:var(--accent);border-radius:8px;padding:11px 12px;
+    font-family:inherit;font-size:13px;cursor:pointer;line-height:1.4}
+  #close{position:absolute;top:12px;right:14px;background:none;border:0;color:var(--faint);
+    font-size:24px;line-height:1;cursor:pointer}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="r1">
+    <h1 id="title">The <em>Stiff</em> Family</h1>
+    <span class="ver">v1.0.4</span>
+    <div class="sides">
+      <button data-side="stiff" class="on">Stiff</button>
+      <button data-side="foley">Foley</button>
+    </div>
+  </div>
+  <div class="r2">
+    <input id="q" type="search" placeholder="Search…" autocomplete="off">
+    <button class="b" id="fline">Direct line</button>
+    <button class="b" id="fall">Expand all</button>
+  </div>
+</header>
+
+<div id="wrap">
+  <svg id="svg"><g id="scene"></g></svg>
+  <div class="legend" id="legend"></div>
+  <div class="zoom">
+    <button id="zin">+</button>
+    <button id="zout">&minus;</button>
+    <button id="zfit" class="sm">FIT</button>
+    <button id="zme" class="sm">BEN</button>
+  </div>
+</div>
+
+<div id="ov"></div>
+<div id="sheet"><button id="close">&times;</button><div id="body"></div></div>
+
+<script>
+const STIFF = {
+ n:"Robert Stiff", b:"1550", d:"1588", bp:"Drinkstone, Suffolk", L:1,
+ m:[{s:"Martha", c:[
+   {n:"Agnes Stiff", b:"1565"},
+   {n:"Ann Stiff", b:"1569"},
+   {n:"Robert Stiff", b:"1572"},
+   {n:"John Stiff", b:"1573", bp:"Drinkstone, Suffolk", L:1,
+    m:[{s:"Katherine Barton Deickes", c:[
+      {n:"Susan Stiff", b:"1599"},
+      {n:"Steven Stiff", b:"1600", d:"1662"},
+      {n:"John Stiff", b:"1602", d:"1654", bp:"Drinkstone, Suffolk", L:1,
+       m:[{s:"Elizabeth", c:[
+         {n:"Thomas Stiff", b:"1623", d:"1635"},
+         {n:"Ellen Elizabeth Stiff", b:"1626"},
+         {n:"Emma Stiff", b:"1627"},
+         {n:"Walter Stiff", b:"1628"},
+         {n:"Amelia Stiff", b:"1630"},
+         {n:"John Stiff", b:"1635", d:"1691", bp:"Drinkstone, Suffolk", L:1,
+          m:[{s:"Elizabeth Butall", sb:"1635", sd:"1697", c:[
+            {n:"Susan Stiff", b:"1662", d:"1663"},
+            {n:"John Stiff", b:"1663", d:"1663"},
+            {n:"Mary Stiff", b:"1666", d:"1666"},
+            {n:"Rebecca Stiff", b:"1667"},
+            {n:"John Stiff", b:"1672", d:"1747", bp:"Drinkstone, Suffolk", L:1,
+             note:"Married four times.",
+             m:[
+              {s:"Sarah King", sb:"1672", sd:"1698", y:"1692", c:[
+                {n:"Sarah Stiff", b:"1693", d:"1779"},
+                {n:"John Stiff", b:"1694", d:"1765"}
+              ]},
+              {s:"Jane Rawlings", sb:"1674", sd:"1702", y:"1699", c:[
+                {n:"Jane Stiff", b:"1701"},
+                {n:"Jacob Stiff", b:"1702"}
+              ]},
+              {s:"Elizabeth Smith", sb:"1678", sd:"1715", y:"1703", c:[
+                {n:"Daniel Stiff", b:"1705", d:"1813", bp:"Drinkstone, Suffolk", L:1,
+                 note:"Lived to 108 — confirmed as recorded.",
+                 m:[
+                  {s:"Mary Hined", sb:"1725", sd:"1763", y:"1746", note:"of Rattlesden, Suffolk", c:[
+                    {n:"Sarah Stiff", b:"1743", d:"1815", note:"Born before her parents' marriage."},
+                    {n:"David Stiff", b:"1748", d:"1800"},
+                    {n:"Gregory Stiff", b:"1750", d:"1810"},
+                    {n:"Charles Stiff", b:"1754", d:"1808"},
+                    {n:"Susannah Stiff", b:"1756", d:"1829"},
+                    {n:"Henry Stiff", b:"1763", d:"1842"}
+                  ]},
+                  {s:"Mary Day", sb:"1741", sd:"1818", y:"1763", note:"of Hinderclay, Suffolk", c:[
+                    {n:"Mary Ann Stiff", b:"1764", d:"1799"},
+                    {n:"Daniel Stiff", b:"1766", d:"1848"},
+                    {n:"William Stiff", b:"1768", d:"1833"},
+                    {n:"John Stiff", b:"1769", d:"1826"},
+                    {n:"Shadrach Stiff", b:"1773", d:"1776"},
+                    {n:"James Stiff", b:"1774", d:"1828"},
+                    {n:"Martha Stiff", b:"1775"},
+                    {n:"Amy Naomi Stiff", b:"1777"},
+                    {n:"Elizabeth Stiff", b:"1779", d:"1799"},
+                    {n:"Shadrach Stiff", b:"1780", d:"1859", bp:"Drinkstone, Suffolk", L:1,
+                     m:[{s:"Frances Sparrow", sb:"1778", sd:"1840", y:"1799", c:[
+                       {n:"Edmund Stiff", b:"1799"},
+                       {n:"Mary Maria Stiff", b:"1801"},
+                       {n:"William Stiff", b:"23/05/1802", d:"1890", bp:"Chatham, Kent", L:1,
+                        note:"First of the line born in Kent.",
+                        m:[{s:"Susan Barnham", sb:"1803", sd:"1879", y:"11/01/1824", c:[
+                          {n:"Shadrach Stiff", b:"1825", d:"1874"},
+                          {n:"William Stiff", b:"03/06/1827", note:"Born / baptised 3 June 1827."},
+                          {n:"Mary Jane Stiff", b:"03/02/1830", d:"03/10/1830"},
+                          {n:"Thomas Barnham Stiff", b:"19/10/1831", d:"23/10/1831"},
+                          {n:"Maria Stiff", b:"04/01/1833", bp:"Barming, Kent", L:1,
+                           note:"Unmarried at the birth of her son.",
+                           c:[
+                            {n:"William Richard Stiff", b:"09/02/1852", d:"06/01/1912",
+                             bp:"Union Workhouse, Linton, Maidstone, Kent", L:1,
+                             m:[{s:"Eliza Cox", y:"1880",
+                                 note:"Widow or former wife of a Burgess — known as Eliza Burgess by the time of this marriage.", c:[
+                              {n:"Rose A Stiff", b:"1881"},
+                              {n:"Stephen Stiff", b:"1884"},
+                              {n:"Thomas Stiff", b:"1888"},
+                              {n:"Chas Stiff", b:"1890"},
+                              {n:"Walter Stanley Stiff", b:"09/07/1896", d:"1949", L:1,
+                               m:[{s:"Minnie Gertrude Boughton", sb:"18/10/1897", sd:"13/05/1979", y:"05/07/1916", c:[
+                                {n:"Walter Stanley Stiff", b:"12/12/1917",
+                                 m:[{s:"Doris Cox", y:"1940", c:[
+                                   {n:"Jean M Stiff", b:"1947", m:[{s:"Keith A Thomas", y:"1967"}]}
+                                 ]}]},
+                                {n:"Ronald William Stiff", b:"10/06/1923", d:"27/10/2011", bp:"Maidstone, Kent", L:1,
+                                 m:[{s:"Kathleen Georgina O'Grady", sb:"17/08/1924", sd:"25/08/1982",
+                                     note:"Harrington was her adoptive name.", c:[
+                                   {n:"David William Walter Stiff", b:"28/04/1945", bp:"Dartford, Kent", L:1,
+                                    m:[{s:"Janet Mary Foley", sb:"24/09/1947", y:"21/10/1967",
+                                        mp:"St Edmund King & Martyr, Temple Hill, Dartford, Kent",
+                                        note:"Her family fills the Foley side of this tree.", c:[
+                                      {n:"Emma Louise Stiff", b:"12/09/1978", bp:"Gravesend, Kent",
+                                       m:[{s:"James Richard Saunders", sb:"19/03/1979", y:"16/05/2009", c:[
+                                         {n:"Samuel Didymus Saunders", b:"26/12/2010", bp:"Bromley, Kent"},
+                                         {n:"Isabella Andromeda Saunders", b:"18/07/2013"}
+                                       ]}]},
+                                      {n:"Benjamin David Stiff", b:"06/04/1981", bp:"Gravesend, Kent", L:1,
+                                       m:[{s:"Laura Joanne Badman", sb:"29/06/1984", y:"05/06/2010",
+                                           mp:"Bradbourne House, Maidstone", c:[
+                                         {n:"Scarlett Elizabeth Stiff", b:"12/11/2012", L:1}
+                                       ]}]}
+                                    ]}]},
+                                   {n:"Wendy Ann Stiff", b:"03/12/1950",
+                                    m:[{s:"Robert John Holah", y:"09/12/1969", c:[
+                                      {n:"Anthony Holah", b:"28/01/1970"},
+                                      {n:"Lisa Holah", b:"23/05/1973"}
+                                    ]}]}
+                                 ]}]},
+                                {n:"Betty M Stiff", b:"01/05/1928",
+                                 m:[{s:"Arthur Hudson", c:[
+                                   {n:"Linda Hudson", b:"1947"},
+                                   {n:"Peter Hudson", b:"1951"},
+                                   {n:"John Hudson", b:"1954"}
+                                 ]}]}
+                               ]}]},
+                              {n:"Clara Stiff", b:"1898"}
+                             ]}]}
+                           ]},
+                          {n:"Amy Stiff", b:"30/03/1838"}
+                        ]}]},
+                       {n:"Richard Stiff", b:"1814"}
+                     ]}]},
+                    {n:"Lydia Stiff", b:"1783"},
+                    {n:"Robert Stiff", b:"1785", d:"1856"}
+                  ]}
+                 ]},
+                {n:"Jane Stiff"},
+                {n:"Susan Stiff"}
+              ]},
+              {s:"Mary Buckenham", sb:"1700", y:"1722", note:"No issue recorded on the chart."}
+             ]}
+          ]}]},
+         {n:"Susan Stiff", b:"1635"},
+         {n:"Arthur Stiff", b:"1638"},
+         {n:"James Stiff", b:"1639"}
+       ]}]}
+    ]}]}
+ ]}]
+};
+
+/* Mum's side. Several lines that converge rather than one root, so each is
+   its own branch and a link marks where the line carries on.              */
+
+const FOLEY_HILLMAN = {
+ n:"William Perryman Hillman", L:1,
+ m:[{s:"Eliza Anne Cooper", y:"29 Jun 1857", mp:"St Sidwell, Exeter", c:[
+   {n:"Ellen Hillman", b:"25 May 1869", bp:"25 Conway Street, Portsea, Portsmouth",
+    d:"25 Mar 1953", dp:"Watling Street, Dartford, Kent", L:1,
+    m:[{s:"Joseph Foley", sb:"6 Mar 1870", sd:"6 Apr 1933", y:"24 Dec 1893",
+        mp:"St James, Portsea, Portsmouth", note:"Died at Watling Street, Dartford, Kent.", c:[
+      {id:"cyril", n:"Cyril Hillman Foley", b:"23 Aug 1907", bp:"39 Suffolk Road, Gravesend, Kent",
+       d:"2 May 1977", dp:"Haverhill, Suffolk", L:1,
+       m:[{s:"Violet Lillan Eliza Chapman", sb:"27 Aug 1909", sd:"22 Jun 1997", y:"21 Jul 1934",
+           mp:"Christ Church, Dartford, Kent", note:"Her ancestry is the Chapman branch below.", c:[
+         {id:"leslie", n:"Leslie Hillman Foley", b:"5 May 1937", bp:"Dartford, Kent",
+          m:[{s:"Enid Lilian Gardner", sb:"10 Feb 1939", y:"28 Jan 1961", mp:"St Albans Church, Dartford", c:[
+            {n:"Sarah Foley", b:"3 Sep 1965", bp:"14 Bow Arrow Lane, Dartford"},
+            {n:"Peter Foley", b:"26 Sep 1968", bp:"West Hill Hospital, Dartford"}
+          ]}]},
+         {id:"kathryn", n:"Kathryn Joy Foley", b:"14 Aug 1943", bp:"37 West Hill, Dartford, Kent",
+          note:"The chart this side comes from was drawn up around her.",
+          m:[{s:"John Leslie Ingram", sb:"2 Nov 1938", y:"18 Aug 1962",
+              mp:"St Michael's Church, Wilmington, Kent", c:[
+            {n:"Michael John Ingram", b:"21 Sep 1964", bp:"170 Milton Road, Swanscombe, Kent",
+             m:[{s:"Jane Davies", sb:"29 Apr", y:"30 Sep 2000", c:[
+               {n:"Ellen Ingram", b:"11 Jul 2006"}
+             ]}]},
+            {id:"karen", n:"Karen Anne Ingram", b:"12 Aug 1966", bp:"62 Rectory Road, Hook, Hampshire",
+             m:[{s:"Brian Robert Chorlton", sb:"3 Nov 1967", y:"8 Aug 1992",
+                 mp:"St John's Church, Hartley Wintney, Hampshire", c:[
+               {n:"Phillip Matthew Chorlton", b:"14 Nov 1995", bp:"Frimley Park, Hampshire"},
+               {n:"Stephen Glen Chorlton", b:"14 Jul 1997", bp:"Frimley Park, Hampshire"}
+             ]}]}
+          ]}]},
+         {n:"Janet Mary Foley", b:"24 Sep 1947", bp:"17 Westview Road, Dartford, Kent", L:1,
+          m:[{s:"David William Walter Stiff", sb:"28 Apr 1945", y:"21 Oct 1967",
+              mp:"St Edmund King & Martyr, Temple Hill, Dartford, Kent",
+              note:"His ancestry is the whole of the Stiff side.", c:[
+            {n:"Emma Louise Stiff", b:"12 Sep 1978", bp:"Gravesend, Kent",
+             m:[{s:"James Richard Saunders", sb:"19 Mar 1979", y:"16 May 2009", c:[
+               {n:"Samuel Didymus Saunders", b:"26 Dec 2010", bp:"Bromley, Kent"},
+               {n:"Isabella Andromeda Saunders", b:"18 Jul 2013"}
+             ]}]},
+            {n:"Benjamin David Stiff", b:"6 Apr 1981", bp:"Gravesend, Kent", L:1,
+             m:[{s:"Laura Joanne Badman", sb:"29 Jun 1984", y:"5 Jun 2010",
+                 mp:"Bradbourne House, Maidstone", c:[
+               {n:"Scarlett Elizabeth Stiff", b:"12 Nov 2012", L:1}
+             ]}]}
+          ]}]}
+       ]}]}
+    ]}]}
+ ]}]
+};
+
+const FOLEY_CHAPMAN = {
+ n:"Richard Chapman", b:"25 Jul 1813", bp:"St Mary's, Bexley", L:1,
+ m:[{s:"Sarah Smith", y:"25 Jan 1836", mp:"St Michael's Church, Wilmington, Kent", c:[
+   {id:"joseph-chapman", n:"Joseph Chapman", b:"17 Dec 1846", bp:"Wilmington, Kent", L:1,
+    m:[{s:"Eliza Turley", sb:"8 Aug 1849", sd:"31 Dec 1933", y:"31 Mar 1867",
+        mp:"St Michael's Church, Wilmington, Kent", note:"Her ancestry is the Turley branch.", c:[
+      {id:"henry-chapman", n:"Henry Richard Chapman", b:"21 Feb 1881", bp:"Hawley, Wilmington, Kent",
+       d:"17 Nov 1949", dp:"Watling Street, Dartford, Kent", L:1,
+       m:[{s:"Emma Eliza Turley", sb:"15 Jan 1885", sd:"13 Apr 1982", y:"23 Feb 1907", mp:"Bearsted, Kent", c:[
+         {n:"Violet Lillan Eliza Chapman", b:"27 Aug 1909", bp:"212 Dartford Road, Dartford, Kent",
+          d:"22 Jun 1997", dp:"Thorndykes Nursing Home, Gravesend, Kent", L:1,
+          xref:{to:"cyril", t:"Married Cyril Hillman Foley — the line carries on in the Foley branch."}}
+       ]}]}
+    ]}]}
+ ]}]
+};
+
+const FOLEY_TURLEY = {
+ n:"Rhoda Odd", aka:"Written as Rhoda Hodd on later records, and as Tully in 1841",
+ b:"1807", d:"1877", L:1,
+ note:"The all-in-one chart gives her birth as 1801; the parish and census records all point to 1807. No baptism has been found for her — a Mary Odd was born illegitimate to an Ann Odd at Sutton at Hone in 1816.",
+ life:[
+  ["1807","Born, in or near the parish of Sutton at Hone."],
+  ["14 Jul 1828","Married Joseph Tully at St John the Baptist, Sutton at Hone. She was 21, he was 24."],
+  ["1839","The family moved into Dartford for work, to Lowfield Street."],
+  ["Apr 1841","At Bridge Street, Dartford. The census taker wrote the surname down as Tully."],
+  ["22 Nov 1841","Widowed, with six children under twelve."],
+  ["20 Jan 1847","Her son George baptised at the Union House. No father named."],
+  ["8 Aug 1849","Her daughter Eliza born at Granby Yard, Dartford. No father named."],
+  ["1851","Head of household at Waterside, one of the worst parts of Dartford. Widow, aged 40."],
+  ["1861","Laundress at California Cottages, West Hill, aged 50."],
+  ["1871","Head of household at 11 West Street, aged 64, still a laundress — with Elizabeth, two grandchildren and a boarder, Michael Head."],
+  ["6 Dec 1877","Buried, aged 70."]
+ ],
+ m:[{s:"Joseph Turley", sb:"1804", sd:"22 Nov 1841", y:"14 Jul 1828",
+     mp:"St John the Baptist, Sutton at Hone",
+     note:"Written as Tully as often as Turley.",
+     sdet:{
+       n:"Joseph Turley", aka:"Recorded as Joseph Tully", b:"1804", bp:"Sutton at Hone, Kent",
+       d:"22 Nov 1841", dp:"Sharp's Yard, Dartford", L:1,
+       note:"Cause of death: mortification in the hand. Sophia Dalton was present at the death — he was presumably working at the Baltic Saw Mills in Sharp's Yard.",
+       q:"His own parents are unconfirmed. The only Tullys in the Sutton at Hone registers are a Joseph and Latitia, whose daughter Elizabeth was baptised in 1799.",
+       life:[
+        ["1804","Born in the parish of Sutton at Hone."],
+        ["14 Jul 1828","Married Rhoda Odd at St John the Baptist, Sutton at Hone, aged 24."],
+        ["1830–1840","Six children: Joseph, Thomas, Elizabeth, Maria, Ann and Charlotte."],
+        ["1839","Moved the family into Dartford, to Lowfield Street, looking for work."],
+        ["22 Nov 1841","Died at Sharp's Yard, Dartford."],
+        ["28 Nov 1841","Buried at Holy Trinity, Dartford. The burial register says 37; his death certificate says 40."]
+       ]
+     },
+     c:[
+      {n:"Joseph Turley", b:"1830",
+       note:"In 1861, lodging at a boarding house in Spital Street, West Hill, aged 30 and unmarried."},
+      {n:"Thomas Turley", b:"c.1832",
+       note:"Agricultural labourer, aged 21 at the 1851 census."},
+      {n:"Elizabeth Turley", b:"c.1833",
+       note:"Paper hand. Still with her mother at 11 West Street in 1871, aged 36.",
+       clabel:"No father recorded",
+       c:[
+        {n:"Emma Turley", b:"c.1852",
+         note:"Baptised 18 May 1853 at Holy Trinity, from the Dartford Union. Fieldwork and agricultural labour at 18.",
+         q:"The clerk wrote beside her baptism: 'This child's mother is the illegitimate daughter of the mother of the illegitimate child in the next entry' — yet Elizabeth was born during Joseph and Rhoda's marriage."}
+       ]},
+      {n:"Maria Turley", b:"c.1835", L:1,
+       q:"The 1841 census has her as Joseph and Rhoda's daughter, born within the marriage — but she is noted elsewhere as illegitimate. Which is right?",
+       life:[
+        ["1851","Aged 15, servant out of place, living with her mother at Waterside."],
+        ["18 Mar 1856","Her son Thomas born in the Union House."],
+        ["1861","Aged 24, in the Dartford Union Workhouse with Thomas, permitted to work outside as a field worker."],
+        ["2 Mar 1862","Her daughter Charlotte born in the Union House."]
+       ],
+       clabel:"No father recorded",
+       c:[
+        {id:"thomas-turley", n:"Thomas Turley", b:"18 Mar 1856", bp:"Union House, Dartford",
+         d:"6 Nov 1929", dp:"Watling Street, Dartford, Kent", L:1,
+         note:"Aged 14 and an agricultural labourer at 11 West Street in 1871.",
+         m:[{s:"Elizabeth Mary Brigden", sb:"15 Jul 1858", sd:"3 May 1927", y:"24 Sep 1876", mp:"St Mary's",
+             note:"Her ancestry is the Brigden branch.", c:[
+           {n:"Emma Eliza Turley", b:"15 Jan 1885", bp:"Arch Cottages, Orpington",
+            d:"13 Apr 1982", dp:"Watling Street, Dartford, Kent", L:1,
+            xref:{to:"henry-chapman", t:"Married Henry Richard Chapman — the line carries on in the Chapman branch."}}
+         ]}]},
+        {n:"Charlotte Turley", b:"2 Mar 1862", bp:"Union House, Dartford"}
+       ]},
+      {n:"Ann Turley", b:"c.1837",
+       note:"Head of the household at California Cottages in 1861, aged 22, working as a paper hand."},
+      {n:"Charlotte Turley", b:"29 Oct 1840", bp:"Lowfield Street, Dartford", d:"1842",
+       note:"Buried at Holy Trinity, Dartford, 22 April 1842."}
+     ]}],
+ clabel:"Born after Joseph's death — no father named",
+ c:[
+  {n:"George Turley", b:"1847", bp:"Union House, Dartford",
+   note:"Baptised 20 January 1847. Probably died before the 1851 census."},
+  {n:"Eliza Turley", b:"8 Aug 1849", bp:"Granby Yard, Dartford",
+   d:"31 Dec 1933", dp:"Watling Street, Dartford, Kent", L:1,
+   life:[
+    ["8 Aug 1849","Born at Granby Yard, Dartford. No father named on the certificate."],
+    ["18 May 1853","Baptised at Holy Trinity, from the Dartford Union — the entry after her niece Emma's."],
+    ["1861","Aged 12, at California Cottages, West Hill."],
+    ["31 Mar 1867","Married Joseph Chapman, giving her age as 21 when she was 17, and her father as George Turley, labourer."],
+    ["31 Dec 1933","Died at Watling Street, Dartford."]
+   ],
+   xref:{to:"joseph-chapman", t:"Married Joseph Chapman — the line carries on in the Chapman branch."}}
+ ]
+};
+
+const FOLEY_BRIGDEN = {
+ n:"George Brigden", b:"29 Dec 1835", bp:"Playtol", L:1,
+ q:"Chart reads 'Playtol' — Plaxtol, Kent?",
+ m:[{s:"Mercy Joy", sb:"1837", note:"Born in Peckham.", c:[
+   {n:"Elizabeth Mary Brigden", b:"15 Jul 1858", bp:"Dunks Green, Wrotham",
+    d:"3 May 1927", dp:"Watling Street, Dartford, Kent", L:1,
+    xref:{to:"thomas-turley", t:"Married Thomas Turley — the line carries on in the Turley branch."}}
+ ]}]
+};
+
+const FOLEY_GARDNER = {
+ n:"Harold Henry Withy Gardner", b:"12 Nov 1894", d:"11 Feb 1969", dp:"Dartford, Kent",
+ m:[{s:"Winifred Elsie Gladwell", sb:"11 Apr 1898", sd:"9 Mar 1979", y:"28 Aug 1925",
+     note:"Born at Home Gardens, Dartford; died in Dartford.", c:[
+   {n:"Enid Lilian Gardner", b:"10 Feb 1939", bp:"Charlton, London",
+    xref:{to:"leslie", t:"Married Leslie Hillman Foley — the line carries on in the Foley branch."}}
+ ]}]
+};
+
+const FOLEY_INGRAM = {
+ n:"Alfred Edward Ingram", b:"8 Apr 1894", bp:"Candon Town",
+ q:"Chart reads 'Candon Town' — Camden Town?",
+ m:[{s:"Millicent Hilda Brown", sb:"24 Aug", y:"May 1926", mp:"Chartham", c:[
+   {n:"John Leslie Ingram", b:"2 Nov 1938", bp:"29 High Road, Wilmington",
+    xref:{to:"kathryn", t:"Married Kathryn Joy Foley — the line carries on in the Foley branch."}},
+   {n:"Graham Ingram", b:"1 Sep"},
+   {n:"Brian Ingram", b:"21 Sep"},
+   {n:"Cynthia Millicent Ingram", b:"6 Aug 1942"}
+ ]}]
+};
+
+const FOLEY_CHORLTON = {
+ n:"Alex Chorlton", b:"31 Jan 1924",
+ m:[{s:"Angela Rosemary Fisk", c:[
+   {n:"Brian Robert Chorlton", b:"3 Nov 1967", bp:"Aldershot Military Hospital, Aldershot, Hampshire",
+    xref:{to:"karen", t:"Married Karen Anne Ingram — the line carries on in the Foley branch."}}
+ ]}]
+};
+
+const SIDES = {
+  stiff:{
+    who:"Dad's side", title:'The <em>Stiff</em> Family',
+    sub:"Drinkstone, Suffolk &rarr; Chatham &amp; Maidstone, Kent &middot; 1550&ndash;2013",
+    hint:'Tap a name for details. Gold marks the direct line down to Scarlett.',
+    src:"Transcribed from the hand-compiled Stiff family chart,<br>with dates corrected by Ben, September 2026.",
+    roots:[{label:"Stiff of Drinkstone", t:STIFF}]
+  },
+  foley:{
+    who:"Mum's side", title:'The <em>Foley</em> Family',
+    sub:"Exeter, Portsmouth &amp; Wrotham &rarr; Dartford, Kent &middot; 1804&ndash;2013",
+    hint:'Tap a name for details. Blue marks the line down to Ben. Lines that marry into another branch carry a link across.',
+    src:"Transcribed from the All-in-One Tree of Kathryn Joy Foley.<br>Several lines converge here, so each is shown as its own branch.",
+    roots:[
+      {label:"Foley &amp; Hillman — the main line", t:FOLEY_HILLMAN},
+      {label:"Chapman", t:FOLEY_CHAPMAN},
+      {label:"Turley &amp; Hodd", t:FOLEY_TURLEY},
+      {label:"Brigden", t:FOLEY_BRIGDEN},
+      {label:"Gardner &amp; Gladwell", t:FOLEY_GARDNER},
+      {label:"Ingram", t:FOLEY_INGRAM},
+      {label:"Chorlton", t:FOLEY_CHORLTON}
+    ]
+  }
+};
+
+/* legend text per side */
+SIDES.stiff.legend = "<b>Gold</b> = the line to Scarlett<br>Tap a name \u00b7 pinch or scroll to zoom";
+SIDES.foley.legend = "<b>Blue</b> = the line to Ben<br>Tap a name \u00b7 pinch or scroll to zoom";
+
+
+/* ---------- sex, for the couple boxes ------------------------------------- */
+const MALE = "Alex Alfred Anthony Arthur Benjamin Brian Charles Chas Cyril Daniel David Edmund George Graham Gregory Harold Henry Jacob James John Joseph Keith Leslie Michael Peter Phillip Richard Robert Ronald Samuel Shadrach Stephen Steven Thomas Walter William".split(' ');
+const FEMALE = "Agnes Amelia Amy Angela Ann Betty Charlotte Clara Cynthia Doris Eliza Elizabeth Ellen Emma Enid Frances Isabella Jane Janet Jean Karen Katherine Kathleen Kathryn Laura Linda Lisa Lydia Maria Martha Mary Mercy Millicent Minnie Rebecca Rhoda Rose Sarah Scarlett Susan Susannah Violet Wendy Winifred".split(' ');
+const SEX = {};
+MALE.forEach(n => SEX[n] = 'm');
+FEMALE.forEach(n => SEX[n] = 'f');
+function sexOf(name){ return SEX[String(name).split(' ')[0]] || ''; }
+
+/* ---------- helpers -------------------------------------------------------- */
+function yr(s){ const m = String(s||'').match(/(\d{4})/); return m ? m[1] : ''; }
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+const MON = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+function fmt(s){
+  const m = String(s||'').match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})$/);
+  return m ? (+m[1]) + ' ' + MON[+m[2]-1] + ' ' + m[3] : String(s||'');
+}
+function dates(p){
+  const b = yr(p.b), d = yr(p.d);
+  if(b && d) return b + '–' + d;
+  if(b) return 'b. ' + fmt(p.b);
+  if(d) return 'd. ' + fmt(p.d);
+  return '';
+}
+function kids(p){
+  let o = [];
+  if(p.m) p.m.forEach(u => { if(u.c) o = o.concat(u.c); });
+  if(p.c) o = o.concat(p.c);
+  return o;
+}
+function groupsOf(p){
+  const g = [];
+  const many = (p.m||[]).filter(u => u.s).length > 1;
+  let si = -1;
+  (p.m||[]).forEach(u => {
+    if(u.s) si++;
+    if(u.c && u.c.length)
+      g.push({kids:u.c, si:u.s ? si : null,
+              label:(many && u.s) ? 'with ' + u.s : ''});
+  });
+  if(p.c && p.c.length) g.push({kids:p.c, si:null, label:p.clabel || ''});
+  return g;
+}
+function spouseObj(p, u){
+  const o = Object.assign({n:u.s, b:u.sb, d:u.sd, note:u.note, _spouseOf:p}, u.sdet || {});
+  o._marr = u;
+  return o;
+}
+
+/* ---------- layout --------------------------------------------------------- */
+const W = 176, H = 58, HGAP = 30, SIB = 28, GROUP = 50, VGAP = 158, ROOTGAP = 130;
+const BARDROP = 46;           // parent row bottom -> sibling bar
+let BOXES = [], WIRES = [], LABELS = [], HANDLES = [], bounds = null;
+
+function measure(p){
+  const ns = (p.m||[]).filter(u => u.s).length;
+  p._rowW = W * (1 + ns) + HGAP * ns;
+  p._groups = p._col ? [] : groupsOf(p);
+  let cw = 0;
+  p._groups.forEach((g, gi) => {
+    let gw = 0;
+    g.kids.forEach((k, i) => { gw += measure(k) + (i ? SIB : 0); });
+    g.w = gw;
+    cw += gw + (gi ? GROUP : 0);
+  });
+  p._childW = cw;
+  p._w = Math.max(p._rowW, cw);
+  return p._w;
+}
+function place(p, x, depth){
+  p._y = depth * VGAP;
+  p._depth = depth;
+  const rowX = x + (p._w - p._rowW) / 2;
+  p._x = rowX + W / 2;
+  p._sx = [];
+  let bx = rowX + W;
+  (p.m||[]).forEach(u => { if(!u.s) return; bx += HGAP; p._sx.push(bx + W / 2); bx += W; });
+  let cx = x + (p._w - p._childW) / 2;
+  p._groups.forEach((g, gi) => {
+    let kx = cx;
+    g.kids.forEach(k => { place(k, kx, depth + 1); kx += k._w + SIB; });
+    g.x0 = cx; g.x1 = cx + g.w;
+    cx += g.w + GROUP;
+  });
+}
+
+/* ---------- build the drawing ---------------------------------------------- */
+function wrapName(n){
+  const words = n.split(' ');
+  const lines = [];
+  let cur = '';
+  words.forEach(w => {
+    if((cur + ' ' + w).trim().length <= 21) cur = (cur + ' ' + w).trim();
+    else { if(cur) lines.push(cur); cur = w; }
+  });
+  if(cur) lines.push(cur);
+  if(lines.length > 2) lines.splice(2, lines.length, lines[1] + '…');
+  return lines;
+}
+function addBox(obj, cx, y, isSpouse){
+  BOXES.push({o:obj, x:cx - W/2, y:y, line:!!obj.L, spouse:isSpouse,
+              i:BOXES.length, q:!!obj.q || !!(obj._marr && obj._marr.q)});
+}
+function collect(p){
+  addBox(p, p._x, p._y, false);
+  let prev = p._x, k = 0;
+  (p.m||[]).forEach(u => {
+    if(!u.s) return;
+    const sx = p._sx[k++];
+    addBox(spouseObj(p, u), sx, p._y, true);
+    WIRES.push({d:'M' + (prev + W/2) + ' ' + (p._y + H/2) + 'H' + (sx - W/2), k:'marr'});
+    if(yr(u.y)) LABELS.push({x:(prev + sx)/2, y:p._y + H/2 - 7, t:yr(u.y), c:'glabel'});
+    prev = sx;
+  });
+
+  const gs = p._groups;
+  if(p._col){
+    let n = 0;
+    (function cnt(q){ kids(q).forEach(c => { n++; cnt(c); }); })(p);
+    if(n) HANDLES.push({x:p._x, y:p._y + H + 20, t:'+' + n, p:p});
+    return;
+  }
+  if(!gs.length) return;
+
+  const barY = p._y + H + BARDROP;
+  gs.forEach(g => {
+    const jx = g.si === null ? p._x : (g.si === 0 ? (p._x + p._sx[0]) / 2 : (p._sx[g.si-1] + p._sx[g.si]) / 2);
+    const top = g.si === null ? p._y + H : p._y + H/2;
+    WIRES.push({d:'M' + jx + ' ' + top + 'V' + barY, k:'desc'});
+    const xs = g.kids.map(k => k._x);
+    const lo = Math.min(jx, ...xs), hi = Math.max(jx, ...xs);
+    if(hi - lo > .5) WIRES.push({d:'M' + lo + ' ' + barY + 'H' + hi, k:'desc'});
+    g.kids.forEach(k => {
+      WIRES.push({d:'M' + k._x + ' ' + barY + 'V' + k._y, k:k.L && p.L ? 'line' : 'desc'});
+      collect(k);
+    });
+    if(g.label) LABELS.push({x:(lo + hi)/2, y:barY - 8, t:g.label, c:'glabel'});
+  });
+  HANDLES.push({x:gs[0].si === null ? p._x : (gs[0].si === 0 ? (p._x + p._sx[0])/2 : (p._sx[gs[0].si-1] + p._sx[gs[0].si])/2),
+                y:p._y + H + 20, t:'−', p:p});
+}
+
+function draw(){
+  const S = SIDES[side];
+  BOXES = []; WIRES = []; LABELS = []; HANDLES = [];
+  let x = 0;
+  S.roots.forEach(r => {
+    measure(r.t);
+    place(r.t, x, 0);
+    if(S.roots.length > 1) LABELS.push({x:x + r.t._w/2, y:-34, t:r.label.replace(/&amp;/g,'&'), c:'blabel'});
+    collect(r.t);
+    x += r.t._w + ROOTGAP;
+  });
+
+  let out = '';
+  WIRES.forEach(w => {
+    out += '<path class="w' + (w.k === 'line' ? ' wl' : '') + '" d="' + w.d + '"/>';
+  });
+  LABELS.forEach(l => {
+    out += '<text class="' + l.c + '" x="' + l.x + '" y="' + l.y + '" text-anchor="middle">' + esc(l.t) + '</text>';
+  });
+  HANDLES.forEach((h, i) => {
+    out += '<g class="hdl" data-h="' + i + '"><circle cx="' + h.x + '" cy="' + h.y + '" r="11"/>' +
+      '<text x="' + h.x + '" y="' + (h.y + 3.5) + '">' + esc(h.t) + '</text></g>';
+  });
+  BOXES.forEach(b => {
+    const o = b.o, ls = wrapName(o.n), sx = sexOf(o.n);
+    out += '<g class="bx' + (b.line ? ' line' : '') + '" data-b="' + b.i + '">' +
+      '<rect x="' + b.x + '" y="' + b.y + '" width="' + W + '" height="' + H + '" rx="8"/>';
+    if(sx) out += '<text class="sx" x="' + (b.x + W - 8) + '" y="' + (b.y + 14) +
+      '" text-anchor="end">' + (sx === 'm' ? '♂' : '♀') + '</text>';
+    if(b.q) out += '<text class="qmk" x="' + (b.x + 8) + '" y="' + (b.y + 15) + '">!</text>';
+    const cx = b.x + W/2;
+    if(ls.length === 1){
+      out += '<text class="nm" x="' + cx + '" y="' + (b.y + 26) + '" text-anchor="middle">' + esc(ls[0]) + '</text>';
+    } else {
+      out += '<text class="nm" x="' + cx + '" y="' + (b.y + 21) + '" text-anchor="middle">' + esc(ls[0]) + '</text>';
+      out += '<text class="nm" x="' + cx + '" y="' + (b.y + 35) + '" text-anchor="middle">' + esc(ls[1]) + '</text>';
+    }
+    const dt = dates(o);
+    if(dt) out += '<text class="dt" x="' + cx + '" y="' + (b.y + (ls.length === 1 ? 43 : 50)) +
+      '" text-anchor="middle">' + esc(dt) + '</text>';
+    out += '</g>';
+  });
+  scene.innerHTML = out;
+
+  const xs = BOXES.map(b => b.x), ys = BOXES.map(b => b.y);
+  bounds = {x0:Math.min(...xs) - 40, y0:Math.min(...ys) - 70,
+            x1:Math.max(...xs) + W + 40, y1:Math.max(...ys) + H + 40};
+
+  scene.querySelectorAll('[data-b]').forEach(el =>
+    el.addEventListener('click', e => { if(!moved) open(BOXES[+el.dataset.b].o); }));
+  scene.querySelectorAll('[data-h]').forEach(el =>
+    el.addEventListener('click', e => {
+      if(moved) return;
+      const h = HANDLES[+el.dataset.h];
+      h.p._col = !h.p._col;
+      draw(); applyT();
+    }));
+  paint();
+}
+
+/* ---------- pan & zoom ------------------------------------------------------ */
+const wrap = document.getElementById('wrap'), svg = document.getElementById('svg'),
+      scene = document.getElementById('scene');
+let k = 1, tx = 0, ty = 0, moved = false;
+
+function applyT(){ scene.setAttribute('transform', 'translate(' + tx + ',' + ty + ') scale(' + k + ')'); }
+function fit(pad){
+  if(!bounds) return;
+  const r = wrap.getBoundingClientRect();
+  const bw = bounds.x1 - bounds.x0, bh = bounds.y1 - bounds.y0;
+  k = Math.min((r.width - (pad||24)) / bw, (r.height - (pad||24)) / bh, 1.4);
+  k = Math.max(k, 0.04);
+  tx = (r.width - bw * k) / 2 - bounds.x0 * k;
+  ty = (r.height - bh * k) / 2 - bounds.y0 * k;
+  applyT();
+}
+function focusTop(box, scale){
+  const r = wrap.getBoundingClientRect();
+  k = scale;
+  tx = r.width/2 - (box.x + W/2) * k;
+  ty = 86 - box.y * k;
+  applyT();
+}
+function centreOn(box, scale){
+  const r = wrap.getBoundingClientRect();
+  k = scale || Math.max(k, .85);
+  tx = r.width/2 - (box.x + W/2) * k;
+  ty = r.height/2 - (box.y + H/2) * k;
+  applyT();
+}
+function zoomAt(f, px, py){
+  const r = wrap.getBoundingClientRect();
+  const cx = (px === undefined ? r.width/2 : px - r.left), cy = (py === undefined ? r.height/2 : py - r.top);
+  const nk = Math.min(2.6, Math.max(0.04, k * f));
+  tx = cx - (cx - tx) * (nk / k);
+  ty = cy - (cy - ty) * (nk / k);
+  k = nk; applyT();
+}
+wrap.addEventListener('wheel', e => {
+  e.preventDefault();
+  zoomAt(Math.exp(-e.deltaY * 0.0016), e.clientX, e.clientY);
+}, {passive:false});
+
+const pts = new Map();
+let last = null, pinch = 0;
+wrap.addEventListener('pointerdown', e => {
+  pts.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  moved = false;
+  if(pts.size === 1){ last = {x:e.clientX, y:e.clientY}; wrap.classList.add('drag'); wrap.setPointerCapture(e.pointerId); }
+  if(pts.size === 2){ const [a,b] = [...pts.values()]; pinch = Math.hypot(a.x-b.x, a.y-b.y); }
+});
+wrap.addEventListener('pointermove', e => {
+  if(!pts.has(e.pointerId)) return;
+  pts.set(e.pointerId, {x:e.clientX, y:e.clientY});
+  if(pts.size === 2){
+    const [a,b] = [...pts.values()];
+    const d = Math.hypot(a.x-b.x, a.y-b.y);
+    if(pinch) zoomAt(d / pinch, (a.x+b.x)/2, (a.y+b.y)/2);
+    pinch = d; moved = true;
+    return;
+  }
+  if(!last) return;
+  const dx = e.clientX - last.x, dy = e.clientY - last.y;
+  if(Math.abs(dx) + Math.abs(dy) > 4) moved = true;
+  tx += dx; ty += dy; last = {x:e.clientX, y:e.clientY};
+  applyT();
+});
+function up(e){
+  pts.delete(e.pointerId);
+  if(pts.size < 2) pinch = 0;
+  if(pts.size === 0){ last = null; wrap.classList.remove('drag'); setTimeout(() => moved = false, 60); }
+}
+wrap.addEventListener('pointerup', up);
+wrap.addEventListener('pointercancel', up);
+
+document.getElementById('zin').onclick = () => zoomAt(1.35);
+document.getElementById('zout').onclick = () => zoomAt(1/1.35);
+document.getElementById('zfit').onclick = () => fit();
+document.getElementById('zme').onclick = () => {
+  let b = BOXES.find(x => /Benjamin David/.test(x.o.n));
+  if(!b){
+    SIDES[side].roots.forEach(r => setCollapse(r.t, false));
+    draw();
+    b = BOXES.find(x => /Benjamin David/.test(x.o.n));
+  }
+  if(!b) b = BOXES.find(x => x.line);
+  if(b) centreOn(b, .95);
+};
+
+/* ---------- highlighting ----------------------------------------------------- */
+let lineOnly = false, term = '';
+function paint(){
+  scene.querySelectorAll('[data-b]').forEach(el => {
+    const b = BOXES[+el.dataset.b], o = b.o;
+    const hay = (o.n + ' ' + (o.aka||'') + ' ' + (o.b||'') + ' ' + (o.d||'') + ' ' + (o.bp||'')).toLowerCase();
+    el.classList.toggle('hit', !!term && hay.includes(term));
+    el.classList.toggle('dim', (lineOnly && !b.line) || (!!term && !hay.includes(term)));
+  });
+}
+const q = document.getElementById('q'), fline = document.getElementById('fline'), fall = document.getElementById('fall');
+q.addEventListener('input', () => {
+  term = q.value.trim().toLowerCase();
+  paint();
+  if(term.length > 1){
+    const hit = BOXES.find(b => (b.o.n + ' ' + (b.o.b||'')).toLowerCase().includes(term));
+    if(hit) centreOn(hit, Math.max(k, .7));
+  }
+});
+fline.onclick = () => { lineOnly = !lineOnly; fline.classList.toggle('on', lineOnly); paint(); };
+
+let allOpen = false;
+function setCollapse(p, def){
+  p._col = def ? (!p.L && kids(p).length > 0) : false;
+  kids(p).forEach(c => setCollapse(c, def));
+}
+fall.onclick = () => {
+  allOpen = !allOpen;
+  fall.classList.toggle('on', allOpen);
+  fall.textContent = allOpen ? 'Spine only' : 'Expand all';
+  SIDES[side].roots.forEach(r => setCollapse(r.t, !allOpen));
+  draw(); applyT();
+};
+
+/* ---------- detail sheet ------------------------------------------------------ */
+const sheet = document.getElementById('sheet'), ov = document.getElementById('ov'),
+      bodyEl = document.getElementById('body');
+function fld(kk, v){ return v ? '<div class="fld"><div class="k">' + kk + '</div><div class="v">' + v + '</div></div>' : ''; }
+function place2(t){ return t ? '<br><span class="pl">' + esc(t) + '</span>' : ''; }
+
+function open(p){
+  const b = yr(p.b), d = yr(p.d), pend = [];
+  let h = '<h2>' + esc(p.n) + '</h2>';
+  h += '<div class="gen">' + (p._depth !== undefined ? 'GENERATION ' + (p._depth + 1) :
+        (p._spouseOf ? 'MARRIED IN' : 'RECORD')) + (p.L ? ' · DIRECT LINE' : '') + '</div>';
+  if(p.aka) h += '<div class="aka">' + esc(p.aka) + '</div>';
+  h += fld('Born', p.b ? esc(fmt(p.b)) + place2(p.bp) : (p.bp ? esc(p.bp) : ''));
+  h += fld('Died', p.d ? esc(fmt(p.d)) +
+    (b && d ? ' <span class="pl">(aged about ' + (+d - +b) + ')</span>' : '') + place2(p.dp) : '');
+
+  if(p._spouseOf && p._marr){
+    const u = p._marr;
+    let v = '<b style="font-weight:500">' + esc(p._spouseOf.n) + '</b>';
+    if(u.y) v += '<br><span class="sm">married ' + esc(fmt(u.y)) + (u.mp ? ', ' + esc(u.mp) : '') + '</span>';
+    else if(u.mp) v += '<br><span class="sm">married at ' + esc(u.mp) + '</span>';
+    h += fld('Married', v);
+  }
+  (p.m||[]).forEach((u, i) => {
+    if(!u.s) return;
+    let nm = esc(u.s);
+    if(u.sdet){ pend.push(Object.assign({}, u.sdet, {_marr:u, _spouseOf:p})); nm = '<button class="lnk" data-sp="' + (pend.length-1) + '">' + nm + '</button>'; }
+    let v = '<b style="font-weight:500">' + nm + '</b>';
+    if(u.sb || u.sd) v += ' <span class="pl">' + dates({b:u.sb, d:u.sd}) + '</span>';
+    if(u.y) v += '<br><span class="sm">married ' + esc(fmt(u.y)) + (u.mp ? ', ' + esc(u.mp) : '') + '</span>';
+    else if(u.mp) v += '<br><span class="sm">married at ' + esc(u.mp) + '</span>';
+    if(u.note) v += '<br><span class="sm" style="font-style:italic">' + esc(u.note) + '</span>';
+    h += fld(p.m.filter(x => x.s).length > 1 ? 'Marriage ' + (i+1) : 'Married', v);
+  });
+
+  const ch = kids(p);
+  if(ch.length) h += fld('Children', ch.map(c =>
+    esc(c.n.split(' ').slice(0,-1).join(' ') || c.n) +
+    (yr(c.b) ? ' <span class="pl">' + yr(c.b) + '</span>' : '')).join(' &middot; '));
+  if(p.note) h += fld('Note', esc(p.note));
+  if(p.life && p.life.length)
+    h += '<div class="fld"><div class="k">Life</div><div class="v"><ol class="life">' +
+      p.life.map(e => '<li><span class="ly">' + esc(e[0]) + '</span>' + esc(e[1]) + '</li>').join('') +
+      '</ol></div></div>';
+
+  const qs = [];
+  if(p.q) qs.push(p.q);
+  (p.m||[]).forEach(u => { if(u.q) qs.push(u.q); });
+  if(p._marr && p._marr.q) qs.push(p._marr.q);
+  if(qs.length) h += '<div class="note"><b>Needs checking</b><br>' + qs.map(esc).join('<br>') + '</div>';
+
+  bodyEl.innerHTML = h;
+  bodyEl.querySelectorAll('[data-sp]').forEach(el =>
+    el.addEventListener('click', () => open(pend[+el.dataset.sp])));
+
+  if(p.xref){
+    const btn = document.createElement('button');
+    btn.className = 'jump';
+    btn.innerHTML = esc(p.xref.t) + '<br><span style="opacity:.7">Tap to jump across &rarr;</span>';
+    btn.addEventListener('click', () => { shut(); jump(p.xref.to); });
+    bodyEl.appendChild(btn);
+  }
+  sheet.scrollTop = 0;
+  sheet.classList.add('on'); ov.classList.add('on');
+}
+function shut(){ sheet.classList.remove('on'); ov.classList.remove('on'); }
+ov.onclick = shut;
+document.getElementById('close').onclick = shut;
+document.addEventListener('keydown', e => { if(e.key === 'Escape') shut(); });
+
+function findById(id){
+  let found = null;
+  const walk = p => {
+    if(p.id === id) found = p;
+    kids(p).forEach(walk);
+  };
+  SIDES[side].roots.forEach(r => walk(r.t));
+  return found;
+}
+function jump(id){
+  const t = findById(id);
+  if(!t) return;
+  // open every ancestor so the target is on screen
+  const path = [];
+  const walk = (p, chain) => {
+    const c = chain.concat(p);
+    if(p.id === id){ path.push(...c); return true; }
+    return kids(p).some(x => walk(x, c));
+  };
+  SIDES[side].roots.forEach(r => walk(r.t, []));
+  path.forEach(p => p._col = false);
+  draw();
+  const box = BOXES.find(b => b.o === t);
+  if(box){
+    centreOn(box, Math.max(k, .9));
+    const el = scene.querySelector('[data-b="' + box.i + '"]');
+    if(el){ el.classList.add('hit'); setTimeout(() => el.classList.remove('hit'), 1800); }
+  }
+}
+
+/* ---------- sides ------------------------------------------------------------- */
+let side = 'stiff';
+function render(key){
+  side = key;
+  const S = SIDES[key];
+  document.documentElement.dataset.side = key;
+  document.getElementById('title').innerHTML = S.title;
+  document.getElementById('legend').innerHTML = S.legend;
+  document.querySelectorAll('.sides button').forEach(b => b.classList.toggle('on', b.dataset.side === key));
+  S.roots.forEach(r => setCollapse(r.t, true));
+  allOpen = false; fall.classList.remove('on'); fall.textContent = 'Expand all';
+  lineOnly = false; fline.classList.remove('on');
+  q.value = ''; term = '';
+  draw();
+  if(BOXES.length) focusTop(BOXES[0], .8); else fit();
+}
+document.querySelectorAll('.sides button').forEach(b => b.onclick = () => render(b.dataset.side));
+window.addEventListener('resize', () => fit());
+render('stiff');
+</script>
+</body>
+</html>
