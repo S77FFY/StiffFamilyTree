@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
-<meta name="app-repo" content="stiff-family-tree">
-<meta name="app-version" content="1.0.4">
+<meta name="app-repo" content="StiffFamilyTree">
+<meta name="app-version" content="1.0.6">
 <title>Stiff &amp; Foley Family Tree</title>
 <style>
   :root{
@@ -117,7 +117,7 @@
 <header>
   <div class="r1">
     <h1 id="title">The <em>Stiff</em> Family</h1>
-    <span class="ver">v1.0.4</span>
+    <span class="ver">v1.0.6</span>
     <div class="sides">
       <button data-side="stiff" class="on">Stiff</button>
       <button data-side="foley">Foley</button>
@@ -146,13 +146,20 @@
 
 <script>
 const STIFF = {
- n:"Robert Stiff", b:"1550", d:"1588", bp:"Drinkstone, Suffolk", L:1,
- m:[{s:"Martha", c:[
+ n:"Robert Stiff", aka:"Written as Robert Stiffe in the parish records", b:"1550", d:"1588", bp:"Drinkstone, Suffolk", L:1,
+ note:"Birth, birthplace and death corroborated by FamilySearch (LVMC-2GD). His own father appears there as nothing but the surname Stiff, b. 1515 \u2014 too thin to record as a person here.",
+ m:[{s:"Martha Margaret Howell", sb:"1550", sd:"1588",
+     note:"FamilySearch gives this marriage as 24 Nov 1575 at Luckington, Wiltshire. Not recorded here as fact \u2014 see below.",
+     q:"That marriage record looks mismatched. Luckington is about 180 miles from Drinkstone, and Agnes was born in 1565, ten years before the date given. Treating it as unreliable until a Suffolk record turns up.",
+     c:[
    {n:"Agnes Stiff", b:"1565"},
-   {n:"Ann Stiff", b:"1569"},
+   {n:"Ann Stiff", b:"1569", q:"FamilySearch has an Ann born 1565 (d. 1589) and a separate Joanne born 1569 \u2014 so this entry may be Joanne rather than Ann."},
    {n:"Robert Stiff", b:"1572"},
-   {n:"John Stiff", b:"1573", bp:"Drinkstone, Suffolk", L:1,
-    m:[{s:"Katherine Barton Deickes", c:[
+   {n:"John Stiff", aka:"Written as John Stiffe, and as the Latin Johes in the marriage register",
+    b:"1573", d:"1603", bp:"Drinkstone, Suffolk", L:1,
+    note:"Died at Drinkstone aged 30, the year after his son John was born. FamilySearch GQZB-MVL.",
+    m:[{s:"Katherine Barton Deickes", y:"28 Sep 1598", mp:"Drinkstone, Suffolk",
+        note:"The only entry on these FamilySearch pages with an actual record behind it \u2014 England Marriages.", c:[
       {n:"Susan Stiff", b:"1599"},
       {n:"Steven Stiff", b:"1600", d:"1662"},
       {n:"John Stiff", b:"1602", d:"1654", bp:"Drinkstone, Suffolk", L:1,
@@ -959,5 +966,7 @@ document.querySelectorAll('.sides button').forEach(b => b.onclick = () => render
 window.addEventListener('resize', () => fit());
 render('stiff');
 </script>
+<script data-goatcounter="https://s77ffy.goatcounter.com/count"
+        async src="//gc.zgo.at/count.js"></script>
 </body>
 </html>
